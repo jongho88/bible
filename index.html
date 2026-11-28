@@ -445,6 +445,10 @@ textarea{min-height:96px;resize:vertical}
 /* 66권: 책장 */
 #v-books{touch-action:pan-y;overflow-x:hidden}
 #v-books>.wrap{position:relative;z-index:1;background:var(--bg)}
+.bkbar{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:12px;margin:-18px calc(-1*max(4vw,14px)) 0;padding:10px max(4vw,14px);background:var(--bg);box-shadow:0 1px 0 var(--line)}
+.bkbar #bkcur{font-family:var(--serif,inherit);font-size:17px;color:var(--lapis)}
+.bksep{display:flex;align-items:center;gap:10px;margin:34px 0 6px;color:var(--sub);font-family:var(--sans);font-size:12.5px;font-weight:600;letter-spacing:.02em}
+.bksep i{flex:1;height:1px;background:var(--line)}
 #v-books>.under{position:absolute;left:0;right:0;overflow:hidden;z-index:0;pointer-events:none}
 #v-books>.under .wrap{background:none}
 .shelfwrap{margin-top:22px}
@@ -1433,13 +1437,25 @@ function booksBody(groups){
   return ["구약","신약"].map(T=>`<section class="shelfwrap"><h3 class="tt">${T} <small>${T==="구약"?39:27}권</small></h3><div class="shelf">${groups.filter(g=>g.t===T).map(g=>`<div class="sg" style="--gc:${GC[g.n]}"><div class="sp">${g.b.map(b=>{const n=BOOKS[b-1][4],h=Math.round(Math.max(98+Math.min(n,66)*.42,BN(b).length*13.6+34));return `<button data-book="${b}" style="height:${h}px" aria-label="${BN(b)}"><span>${BN(b)}</span></button>`}).join("")}</div><div class="sl">${esc(g.n.replace("(신약)",""))}</div></div>`).join("")}</div></section>`).join("")}
 function rBooks(){
   const v=$("#v-books");
-  if(bookSel){const b=bookSel,rs=readSet();const day=CHI[b+"-1"]!=null?CH[CHI[b+"-1"]].d:0;
-    v.innerHTML=`<div class="wrap"><button class="btn ghost" id="bback">‹ 66권 목록</button><div style="margin-top:12px">${introHTML(b,1)}</div>
-     <h3 style="font-family:var(--sans);font-size:14px;color:var(--sub);margin:20px 0 0">${unit(b)} 골라 읽기 ${day?`<span class="muted" style="font-weight:400">· 시대순 읽기표 ${day}일차에 시작</span>`:""}</h3>
-     <div class="chgrid">${Array.from({length:BOOKS[b-1][4]},(_,i)=>`<button class="${rs.has(b+"-"+(i+1))?"rd":""}" data-go="${b}.${i+1}.0">${i+1}</button>`).join("")}</div>
-     <p class="small muted">파란 칸은 읽기표에서 완료한 ${unit(b)}이에요.</p></div>`;return}
+  if(bookSel){const b=bookSel;bkLast=b;
+    v.innerHTML=`<div class="wrap"><div class="bkbar"><button class="btn ghost" id="bback">‹ 66권 목록</button><b id="bkcur">${BN(b)}</b></div>${bookSec(b,1)}</div>`;
+    requestAnimationFrame(bkMore);return}
   v.innerHTML=shelfHTML();
 }
+let bkLast=0;
+function bookSec(b,first){const rs=readSet(),day=CHI[b+"-1"]!=null?CH[CHI[b+"-1"]].d:0,K=BOOKS[b-1],P=BOOKS[b-2];
+  const sep=first?"":`<div class="bksep"><i></i><span>${b===40?"여기서부터 신약 · ":P&&P[5]===K[5]?"":(b<40?"구약 · ":"신약 · ")}${P&&P[5]===K[5]&&b!==40?"다음 책":esc(K[5])}</span><i></i></div>`;
+  return `${sep}<section class="bks" data-b="${b}"><div style="margin-top:12px">${introHTML(b,1)}</div>
+     <h3 style="font-family:var(--sans);font-size:14px;color:var(--sub);margin:20px 0 0">${unit(b)} 골라 읽기 ${day?`<span class="muted" style="font-weight:400">· 시대순 읽기표 ${day}일차에 시작</span>`:""}</h3>
+     <div class="chgrid">${Array.from({length:K[4]},(_,i)=>`<button class="${rs.has(b+"-"+(i+1))?"rd":""}" data-go="${b}.${i+1}.0">${i+1}</button>`).join("")}</div>
+     ${first?`<p class="small muted">파란 칸은 읽기표에서 완료한 ${unit(b)}이에요. 아래로 내리면 다음 책이 이어져요.</p>`:""}</section>`}
+function bkMore(){const V=$("#v-books");if(!bookSel||cur!=="books")return;const w=V.querySelector(".wrap");if(!w)return;
+  let n=0;while(bkLast<66&&V.scrollTop+V.clientHeight>w.offsetHeight-1400&&n<2){bkLast++;n++;w.insertAdjacentHTML("beforeend",bookSec(bkLast));}
+  if(bkLast===66&&!w.querySelector(".bkend"))w.insertAdjacentHTML("beforeend",`<div class="bksep bkend"><i></i><span>66권 끝 · 요한계시록까지 왔어요</span><i></i></div><button class="btn ghost" id="bback2" style="width:100%;margin-bottom:24px">‹ 66권 목록으로</button>`);
+  const bar=w.querySelector(".bkbar");if(!bar)return;const lim=bar.getBoundingClientRect().bottom+8;let c=bookSel;
+  for(const sct of w.querySelectorAll(".bks")){if(sct.getBoundingClientRect().top<=lim)c=+sct.dataset.b;else break}
+  const el=$("#bkcur");if(el&&el.dataset.b!=c){el.dataset.b=c;el.textContent=BN(c)}}
+{let q=0;$("#v-books").addEventListener("scroll",()=>{if(q||!bookSel)return;q=1;requestAnimationFrame(()=>{q=0;bkMore()})},{passive:true})}
 function shelfHTML(){
   const groups=[];BOOKS.forEach((k,i)=>{let g=groups.find(x=>x.n===k[5]&&x.t===(i<39?"구약":"신약"));if(!g)groups.push(g={n:k[5],t:i<39?"구약":"신약",b:[]});g.b.push(i+1)});
   return `<div class="wrap"><h2 style="font-size:30px">66권 해설</h2><p class="muted" style="margin:6px 0 0">스터디 바이블처럼 각 책의 저자, 시기, 배경, 구조, 핵심 구절을 정리했어요. 책을 누르면 해설과 함께 ${"장"}을 골라 읽을 수 있어요.</p>
@@ -1459,7 +1475,7 @@ function shelfHTML(){
    if(Math.abs(dx)>W*.28||(v>.5&&Math.abs(dx)>40)){dx=dx>0?W:-W;place();setTimeout(()=>{clean();backToShelf(1)},230)}
    else{dx=0;place();w.style.transform="none";setTimeout(clean,250)}};
  V.addEventListener("touchend",end,{passive:true});V.addEventListener("touchcancel",end,{passive:true});}
-$("#v-books").addEventListener("click",e=>{const t=e.target;if(t.closest("#bback")){backToShelf();return}const bk=t.closest("[data-book]");if(bk)openBook(+bk.dataset.book)});
+$("#v-books").addEventListener("click",e=>{const t=e.target;if(t.closest("#bback,#bback2")){backToShelf();return}const bk=t.closest("[data-book]");if(bk)openBook(+bk.dataset.book)});
 
 // 핵심 사건 펼치기
 document.addEventListener("click",e=>{const b=e.target.closest("[data-ev]");if(!b)return;e.stopPropagation();
@@ -1716,7 +1732,7 @@ function rMe(){
    <div class="sh">백업</div><p class="small muted" style="margin:0 0 8px">마크·메모·읽은 날을 글자로 복사해 두었다가, 다른 브라우저에서 붙여 넣어 되살릴 수 있어요.</p>
    <div class="links" style="margin-top:0"><button class="btn ghost" id="bk1">기록 복사하기</button><button class="btn ghost" id="bk2">붙여 넣어 되살리기</button></div>
    <div id="bkbox"></div>
-   <div class="sh">앱 정보</div><p class="small" style="margin:0">StepBible <b id="ver" style="cursor:default">버전 1.152</b> <span class="muted">· 2026년 11월 28일 업데이트</span></p>
+   <div class="sh">앱 정보</div><p class="small" style="margin:0">StepBible <b id="ver" style="cursor:default">버전 1.154</b> <span class="muted">· 2026년 11월 28일 업데이트</span></p>
    <div class="links" style="margin-top:10px"><button class="btn ghost" id="shk">카카오톡으로 보내기</button><button class="btn ghost" id="shq">QR 코드 보기</button></div>
    <div class="sh">출처</div><p class="small muted" style="margin:0">본문: 성경전서 개역한글판 (대한성서공회). 1961년판으로 2012년 저작권이 만료되어 퍼블릭 도메인이에요. 본문은 바꾸지 않고 그대로 실었어요. 데이터: bible-db 프로젝트의 holybible.or.kr 수집본.<br>해설, 시대 설명, 낱말 풀이, 읽기표는 이 앱을 위해 새로 쓴 것으로, 교파와 학자마다 견해가 다른 부분은 그렇다고 밝혀 두었어요.</p></div>`;
 }
